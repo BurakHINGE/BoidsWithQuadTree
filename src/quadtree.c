@@ -170,7 +170,39 @@ void qtFree(QuadNode *node)
 static int split(QuadNode *node, const Boid flock[])
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)flock; return 0;
+
+    if (node == NULL) {
+        return 0;
+    }
+
+    float hw = node->box.w / 2.0f;
+    float hh = node->box.h / 2.0f;
+
+    Box nw = {node->box.x, node->box.y, hw, hh};
+    Box ne = {node->box.x + hw, node->box.y, hw, hh};
+    Box sw = {node->box.x, node->box.y + hh, hw, hh};
+    Box se = {node->box.x + hw, node->box.y + hh, hw, hh};
+
+    node->child[NW] = qtCreate(nw, node->depth + 1);
+    node->child[NE] = qtCreate(ne, node->depth + 1);
+    node->child[SW] = qtCreate(sw, node->depth + 1);
+    node->child[SE] = qtCreate(se, node->depth + 1);
+
+    if (node->child[0] == NULL || node->child[1] == NULL || node->child[2] == NULL || node->child[3] == NULL) {
+        for (int k = 0; k < 4; k++) {
+            qtFree(node->child[k]);
+            node->child[k] = NULL;
+        }
+        return 0;
+    }
+
+    for (int i = 0; i < node->boids.size; i++) {
+        qtInsert(node, flock, node->boids.data[i]);
+    }
+
+    freeArray(&node->boids);
+
+    return 1;
 }
 
 /* ---------------------------------------------------------------------
@@ -188,8 +220,24 @@ static int split(QuadNode *node, const Boid flock[])
 int qtInsert(QuadNode *node, const Boid flock[], int id)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)flock; (void)id; (void)split;   /* only stops an "unused" warning; delete this line */
-    return 0;
+
+    if (!boxOwnsPoint(node->box, flock[id].x, flock[id].y)) {
+        return 0;
+    }
+
+    if (isLeaf(node)) {
+        if (node->boids.size < LEAF_CAPACITY || node->depth >= MAX_DEPTH) {
+            append(&node->boids, id);
+            return 1;
+        }
+        if (!split(node, flock)) {
+            return 0;
+        }
+    }
+    
+
+    int idx = childIndexFor(node, flock[id].x, flock[id].y);
+    return qtInsert(node->child[idx], flock, id);
 }
 
 /* ---------------------------------------------------------------------
@@ -207,7 +255,29 @@ int qtInsert(QuadNode *node, const Boid flock[], int id)
 void qtQuery(const QuadNode *node, const Boid flock[], Box square, DynamicArray *found)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)flock; (void)square; (void)found;
+
+    if (node == NULL) {
+        return;
+    }
+
+    if (!boxesOverlap(node->box, square)) {
+        return;
+    }
+    
+    if (isLeaf(node)) {
+        for (int i = 0; i < node->boids.size; i++) {
+            int id = node->boids.data[i];
+
+            if (squareContainsPoint(square, flock[id].x, flock[id].y)) {
+                append(found, id);
+            }
+        }
+    }
+    else {
+        for (int i = 0; i < 4; i++) {
+            qtQuery(node->child[i], flock, square, found);
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------
@@ -219,7 +289,26 @@ void qtQuery(const QuadNode *node, const Boid flock[], Box square, DynamicArray 
 int qtHeight(const QuadNode *node)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; return -1;
+
+    if (node == NULL) {
+        return -1;
+    }
+
+    int maxHeight = 0;
+
+    if (isLeaf(node)) {
+        return 0;
+    }
+    else {
+        for (int i = 0; i < 4; i++) {
+            int height = qtHeight(node->child[i]);
+            if (height > maxHeight) {
+                maxHeight = height;
+            }
+        }
+    }
+
+    return maxHeight + 1;
 }
 
 /* ---------------------------------------------------------------------
@@ -230,7 +319,22 @@ int qtHeight(const QuadNode *node)
 int qtCountNodes(const QuadNode *node)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; return -1;
+
+    if (node == NULL) {
+        return 0;
+    }
+
+    if (isLeaf(node)) {
+        return 1;
+    }
+
+    int count = 1;
+
+    for (int i = 0; i < 4; i++) {
+        count += qtCountNodes(node->child[i]);
+    }
+
+    return count;
 }
 
 /* =====================================================================
