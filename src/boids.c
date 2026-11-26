@@ -234,7 +234,23 @@ int updateFlock(Boid flock[], Boid next[], int count, Method method, float dt)
 QuadNode *buildTree(const Boid flock[], int count)
 {
     /* TODO: write this function (see the comment above). */
-    (void)flock; (void)count; return NULL;
+
+    Box world = {0, 0, WORLD_WIDTH, WORLD_HEIGHT};
+    QuadNode *root = qtCreate(world, 0);
+
+    if (root == NULL) {
+        return NULL;
+    }
+
+    for (int i = 0; i < count; i++) {
+        if (!qtInsert(root, flock, i)) {
+            printf("%d cannot be inserted!\n", i);
+            qtFree(root);
+            return NULL;
+        }
+    }
+
+    return root;
 }
 
 /* ---------------------------------------------------------------------
