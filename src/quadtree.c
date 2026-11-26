@@ -118,7 +118,23 @@ void qtPrint(const QuadNode *node, FILE *out)
 QuadNode *qtCreate(Box box, int depth)
 {
     /* TODO: write this function (see the comment above). */
-    (void)box; (void)depth; return NULL;
+
+    QuadNode *newQuadNode = (QuadNode *)malloc(sizeof(QuadNode));
+
+    if (newQuadNode == NULL) {
+        return NULL;
+    }
+
+    newQuadNode->box = box;
+    newQuadNode->depth = depth;
+    
+    for (int i = 0; i < 4; i++) {
+        newQuadNode->child[i] = NULL;
+    }
+
+    initArray(&newQuadNode->boids);
+
+    return newQuadNode;
 }
 
 /* ---------------------------------------------------------------------
@@ -130,7 +146,17 @@ QuadNode *qtCreate(Box box, int depth)
 void qtFree(QuadNode *node)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node;
+
+    if (node == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        qtFree(node->child[i]);
+    }
+
+    freeArray(&node->boids);
+    free(node);
 }
 
 /* ---------------------------------------------------------------------
