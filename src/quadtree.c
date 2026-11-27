@@ -189,9 +189,9 @@ static int split(QuadNode *node, const Boid flock[])
     node->child[SE] = qtCreate(se, node->depth + 1);
 
     if (node->child[0] == NULL || node->child[1] == NULL || node->child[2] == NULL || node->child[3] == NULL) {
-        for (int k = 0; k < 4; k++) {
-            qtFree(node->child[k]);
-            node->child[k] = NULL;
+        for (int i = 0; i < 4; i++) {
+            qtFree(node->child[i]);
+            node->child[i] = NULL;
         }
         return 0;
     }
@@ -226,7 +226,7 @@ int qtInsert(QuadNode *node, const Boid flock[], int id)
     }
 
     if (isLeaf(node)) {
-        if (node->boids.size < LEAF_CAPACITY || node->depth >= MAX_DEPTH) {
+        if (node->boids.size < LEAF_CAPACITY || node->depth == MAX_DEPTH) {
             append(&node->boids, id);
             return 1;
         }
@@ -350,7 +350,17 @@ int qtCountNodes(const QuadNode *node)
 QuadNode *qtFindLeaf(QuadNode *node, float x, float y)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)x; (void)y; return NULL;
+
+    if (node == NULL || !boxOwnsPoint(node->box, x, y)) {
+        return NULL;
+    }
+
+    while (!isLeaf(node)) {
+        int idx = childIndexFor(node, x, y);
+        node = node->child[idx];
+    }
+
+    return node;        
 }
 
 /* ---------------------------------------------------------------------
@@ -365,7 +375,16 @@ QuadNode *qtFindLeaf(QuadNode *node, float x, float y)
 static void merge(QuadNode *node)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node;
+
+    initArray(&node->boids);
+
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < node->child[i]->boids.size; j++) {
+            append(&node->boids, node->child[i]->boids.data[j]);
+        }
+        qtFree(node->child[i]);
+        node->child[i] = NULL;
+    }
 }
 
 /* ---------------------------------------------------------------------
@@ -385,8 +404,47 @@ static void merge(QuadNode *node)
 int qtRemove(QuadNode *node, float x, float y, int id)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)x; (void)y; (void)id; (void)merge;   /* only stops an "unused" warning; delete this line */
-    return 0;
+
+    if (node == NULL || !boxOwnsPoint(node->box, x, y)) {
+        return 0;
+    }
+
+    if (isLeaf(node)) {
+        for (int i = 0; i < node->boids.size; i++) {
+            if (node->boids.data[i] == id) {
+                node->boids.data[i] = node->boids.data[node->boids.size - 1];
+                node->boids.size--;
+                return 1;
+            }
+        }
+        return 0;
+    }
+    else {
+        int idx = childIndexFor(node, x, y);
+        
+        if (!qtRemove(node->child[idx], x, y, id)) {
+            return 0;
+        }
+
+        int allLeaves = 1;
+        int total = 0;
+
+        for (int i = 0; i < 4; i++) {
+            if (!isLeaf(node->child[i])) {
+                allLeaves = 0;
+                break;
+            }
+            else {
+                total += node->child[i]->boids.size;
+            }
+        }
+
+        if (allLeaves && total <= LEAF_CAPACITY) {
+            merge(node);
+        }
+    }
+
+    return 1;
 }
 
 /* =====================================================================
