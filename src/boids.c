@@ -268,7 +268,27 @@ void findNeighborsQuadtree(const QuadNode *root, const Boid flock[], int i,
                            DynamicArray *found, DynamicArray *neighbors)
 {
     /* TODO: write this function (see the comment above). */
-    (void)root; (void)flock; (void)i; (void)found; (void)neighbors;
+
+    neighbors->size = 0;
+
+    if (root == NULL) {
+        return;
+    }
+
+    Box searchSquare = {flock[i].x - NEIGHBOR_RADIUS, flock[i].y - NEIGHBOR_RADIUS, 2 * NEIGHBOR_RADIUS, 2 * NEIGHBOR_RADIUS};
+    found->size = 0;
+    qtQuery(root, flock, searchSquare, found);
+
+    for (int k = 0; k < found->size; k++) {
+        int j = found->data[k];
+        if (j == i) continue;
+
+        float dx = flock[j].x - flock[i].x;
+        float dy = flock[j].y - flock[i].y;
+        if (dx * dx + dy * dy < NEIGHBOR_RADIUS * NEIGHBOR_RADIUS) {
+            append(neighbors, j);
+        }
+    }
 }
 
 /* =====================================================================
@@ -294,5 +314,36 @@ int updateTree(QuadNode *root, const Boid oldFlock[], const Boid newFlock[],
                int count, DynamicArray *movers)
 {
     /* TODO: write this function (see the comment above). */
-    (void)root; (void)oldFlock; (void)newFlock; (void)count; (void)movers; return -1;
+
+    if (root == NULL) {
+        return -1;
+    }
+
+    movers->size = 0;
+
+    for (int i = 0; i < count; i++) {
+        QuadNode *leaf = qtFindLeaf(root, oldFlock[i].x, oldFlock[i].y);
+
+        if (leaf == NULL) {
+            return -1;
+        }
+        if (boxOwnsPoint(leaf->box, newFlock[i].x, newFlock[i].y)) {
+            continue;
+        }
+        if (!qtRemove(root, oldFlock[i].x, oldFlock[i].y, i)) {
+            return -1;
+        }
+
+        append(movers, i);
+    }
+
+    for (int i = 0; i < movers->size; i++) {
+        int id = movers->data[i];
+
+        if (!qtInsert(root, newFlock, id)) {
+            return -1;
+        }
+    }
+
+    return movers->size;
 }
