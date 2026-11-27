@@ -221,7 +221,7 @@ int qtInsert(QuadNode *node, const Boid flock[], int id)
 {
     /* TODO: write this function (see the comment above). */
 
-    if (!boxOwnsPoint(node->box, flock[id].x, flock[id].y)) {
+    if (node == NULL || !boxOwnsPoint(node->box, flock[id].x, flock[id].y)) {
         return 0;
     }
 
@@ -470,5 +470,54 @@ int qtNearest(const QuadNode *node, const Boid flock[], float x, float y,
               int skip, float *bestDistSq)
 {
     /* TODO: write this function (see the comment above). */
-    (void)node; (void)flock; (void)x; (void)y; (void)skip; (void)bestDistSq; return -1;
+
+    if (node == NULL) {
+        return -1;
+    }
+    if (boxDistanceSq(node->box, x, y) >= *bestDistSq) {
+        return -1;
+    }
+    
+    int best = -1;
+
+    if (isLeaf(node)) {
+        for (int i = 0; i < node->boids.size; i++) {
+            int id = node->boids.data[i];
+            if (id == skip) {
+                continue;
+            }
+
+            float dx = flock[id].x - x;
+            float dy = flock[id].y - y;
+            float distSq = dx * dx + dy * dy;
+
+            if (distSq < *bestDistSq) {
+                *bestDistSq = distSq;
+                best = id;
+            }
+        }
+
+        return best;
+    }
+    else {
+        int first = childIndexFor(node, x, y);
+        int cand = qtNearest(node->child[first], flock, x, y, skip, bestDistSq);
+
+        if (cand != -1) {
+            best = cand;
+        }
+
+        for (int i = 0; i < 4; i++) {
+            if (i == first) {
+                continue;
+            }
+
+            cand = qtNearest(node->child[i], flock, x, y, skip, bestDistSq);
+            if (cand != -1) {
+                best = cand;
+            }
+        }
+    }
+
+    return best;
 }
