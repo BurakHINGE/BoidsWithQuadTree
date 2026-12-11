@@ -1,103 +1,103 @@
-# Boids Part III — Finding Neighbors with a Quadtree
+# 🐦 Boids Simulation with Quadtree Spatial Indexing
 
-## What to edit
+![C](https://img.shields.io/badge/C-00599C?style=flat-square&logo=c&logoColor=white) ![Makefile](https://img.shields.io/badge/Build-Makefile-brightgreen?style=flat-square) ![raylib](https://img.shields.io/badge/raylib-5.5-black?style=flat-square) ![MIT License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
-| File | What you write |
-|---|---|
-| `src/quadtree.c` (bottom half) | Tasks 1–4: `qtCreate`, `qtFree`, `split`, `qtInsert`, `qtQuery`, `qtHeight`, `qtCountNodes`. Task 6: `qtFindLeaf`, `merge`, `qtRemove`. Task 7: `qtNearest` |
-| `src/boids.c` (under the "TASK 5" and "TASK 6" banners) | Task 5: `buildTree`, `findNeighborsQuadtree`. Task 6: `updateTree` |
+---
 
-Every function you write has a comment above it saying what it must do.
-Everything else is provided: read it, but do not change it.
+## 📌 Version Info
 
-## Files
+| Version | Date | Summary |
+|---|---|---|
+| `v1.0.0` | 2026-12-11 | Initial public release with Quadtree implementation (Tasks 1–7), headless benchmarks (Task 8), and performance analysis |
 
-| File | What it is |
-|---|---|
-| `src/boid.h` | The `Boid` struct from Part I |
-| `src/dynarray.h` | The `DynamicArray` from Part II |
-| `src/quadtree.h`, `src/quadtree.c` | The quadtree: provided helpers (top) and your Tasks 1–4, 6 and 7 (bottom) |
-| `src/boids.h`, `src/boids.c` | The flocking simulation, brute-force search, and your Tasks 5 and 6 |
-| `src/main.c` | The window (raylib) |
-| `src/bench.c`, `src/timer.h` | Timing without a window, for Task 8 |
-| `tests/` | Automatic checks for Tasks 1–7, including memory-leak checks |
-| `raylib/` | raylib 5.5, built automatically the first time you run `make` |
+---
 
-## Setup (once)
+## 📖 Overview
 
-raylib is already included in the `raylib/` folder: you do **not** install it.
-You only need a C compiler (gcc) and `make`.
+A real-time **Boids flocking simulation** in C11 (using **raylib 5.5**) that progresses from naive $O(N^2)$ neighbor search (Part I) and uniform spatial grid partitioning (Part II) to an adaptive **Quadtree** spatial index (Part III).  
+Beyond implementing the tree from scratch with strict memory-leak verification, the project benchmarks **when** a Quadtree outperforms brute force or a uniform spatial grid, and **how** workload characteristics (flock size, spatial clustering, and query radius) govern data-structure selection.
 
-- **Windows:** download the x64 file of the latest release of **w64devkit**
-  from https://github.com/skeeto/w64devkit/releases (its name looks like
-  `w64devkit-x64-2.x.x.exe`). Run it: it unpacks itself into a folder you
-  choose, with no installation and no administrator rights. Then start
-  `w64devkit.exe` inside that folder. It opens a terminal that has `gcc` and
-  `make`; always work in this window.
-- **macOS:** open Terminal and run `xcode-select --install`, then click Install.
-- **Linux (Ubuntu/Debian):**
-  `sudo apt install build-essential libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev`
-  (Fedora: `sudo dnf install gcc make libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel`)
+---
 
-Check it worked: `gcc --version` and `make --version` should each print a
-version number.
+## ✨ Implemented Modules & Tasks
 
-## First build
+### `src/quadtree.c` — Quadtree Data Structure
+- **Lifecycle (Task 1):** `qtCreate`, `qtFree` (recursive post-order cleanup, leak-free).
+- **Insertion & Adaptive Splitting (Task 2):** `split`, `qtInsert` with `LEAF_CAPACITY = 4` and `MAX_DEPTH = 10` guard against infinite recursion on coincident points.
+- **Spatial Range Queries (Task 3):** `qtQuery` pruning subtrees whose bounding boxes do not intersect the search square.
+- **Tree Metrics (Task 4):** `qtHeight`, `qtCountNodes`.
+- **Incremental Removal & Merging (Task 6):** `qtFindLeaf`, `merge`, `qtRemove` collapsing sibling leaves back into their parent when total occupancy $\le 4$.
+- **Nearest-Boid Search (Task 7):** `qtNearest` using `boxDistanceSq` branch-and-bound pruning and visiting the point-containing quadrant first.
 
-In the terminal, go into this folder (type `cd `, drag the folder into the
-window, press Enter), then:
+### `src/boids.c` — Simulation Integration
+- **Full Rebuild Mode (Task 5):** `buildTree`, `findNeighborsQuadtree` rebuilding the quadtree every frame.
+- **Incremental Update Mode (Task 6):** `updateTree` using a **two-pass** strategy (Pass 1: remove boids that left their leaf; Pass 2: re-insert movers at new positions) to prevent coordinate mixing during leaf splits.
 
+---
+
+## 📊 Benchmark Results & Findings
+
+Measured headless via `make bench` across 100 to 10,000 boids (frame time and tree upkeep in `ms/frame`):
+
+| Boids ($N$) | Brute Force (ms/frame) | Quadtree Rebuild (ms/frame) | Incremental Update (ms/frame) | Quadtree Upkeep (ms/frame) | Update Upkeep (ms/frame) |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 0.019 | 0.015 | 0.010 | 0.007 | 0.001 |
+| 500 | 0.186 | 0.141 | 0.116 | 0.033 | 0.011 |
+| 1,000 | 0.621 | 0.361 | 0.329 | 0.051 | 0.018 |
+| 2,000 | 2.238 | 1.145 | 1.116 | 0.094 | 0.034 |
+| 5,000 | 13.618 | 6.557 | 6.295 | 0.255 | 0.095 |
+| 10,000 | 55.278 | 20.340 | 19.745 | 0.451 | 0.137 |
+
+### Additional Experiments
+- **Nearest-Boid Search (`./bench --method quadtree --n 10000 --nearest 5000`):** `0.62 ms` with Quadtree vs. `23.32 ms` with brute force (**37.61× faster**).
+- **Degenerate Same-Point Spawn (`./bench --method quadtree --n 1000 --spawn same-point --frames 0`):** `height = 10` (`MAX_DEPTH`), `nodes = 41` ($1 + 4 \times 10$), demonstrating the same worst-case degeneration behavior as an unbalanced Binary Search Tree.
+
+### Key Data-Structure Trade-Offs
+1. **Crossover & Scaling:** Quadtree outperforms brute force even at 100 boids (`0.015 ms` vs. `0.019 ms`) and reaches **2.7×** overall frame speedup at 10,000 boids.
+2. **Incremental Update Upkeep:** `updateTree` cuts tree upkeep cost by **63%–86%** (`0.451 ms` → `0.137 ms` at 10,000 boids) because only ~1%–1.7% of boids cross leaf boundaries per frame.
+3. **Why Two Passes Are Required:** Removing and reinserting in a single pass mixes old and new coordinates during `split`, causing movers to be lost or mislocated during subsequent `qtRemove` calls.
+4. **Grid vs. Quadtree:** A uniform spatial grid is preferable for evenly distributed boids with a fixed, known `NEIGHBOR_RADIUS` (checking at most 9 cells via array indexing), while a Quadtree excels on clustered distributions, large sparse worlds, or variable/unknown search radii (such as nearest-neighbor queries).
+
+---
+
+## 🛠️ Build & Run
+
+```bash
+# Build interactive simulation window (also compiles bundled raylib 5.5 on first run)
+make
+./boids          # Press M to switch neighbor method, T to toggle quadtree boxes
+
+# Run unit & memory-leak tests (Tasks 1–7)
+make test
+./run_tests 3    # Run checks for a specific task
+
+# Run headless benchmarks (Task 8)
+make bench
+./bench --method brute --n 1000
+./bench --method quadtree --n 1000
+./bench --method update --n 1000
+
+# Extra memory checking with AddressSanitizer (Linux / macOS)
+make asan
 ```
-make        # the first time this also builds raylib: about a minute
-./boids     # opens the window
-make test   # every check fails until you write the functions; that is expected
+
+---
+
+## 📂 Project Structure
+
+```text
+├── Makefile
+├── README.md
+├── raylib/          # Bundled raylib 5.5 source
+├── src/
+│   ├── boid.h       # Boid struct
+│   ├── dynarray.h   # Dynamic array for leaf storage
+│   ├── quadtree.h   # Quadtree interface
+│   ├── quadtree.c   # Quadtree implementation (Tasks 1–4, 6, 7)
+│   ├── boids.h      # Simulation interface
+│   ├── boids.c      # Flocking & Quadtree integration (Tasks 5, 6)
+│   ├── main.c       # Interactive raylib window
+│   ├── bench.c      # Headless benchmark runner (Task 8)
+│   └── timer.h      # High-resolution timing helpers
+└── tests/           # Automated task & memory-leak test suite
 ```
-
-On Windows, `./boids.exe` and `./bench.exe` also work.
-
-## The window
-
-- **M** switches the method: `brute` → `quadtree` → `update` (Task 6).
-  A method whose code is not written yet falls back to brute force with a message.
-- **T** shows the quadtree's boxes.
-- **R** restarts with a new flock.
-
-## Commands
-
-```
-make test               # run all checks (they also find memory leaks)
-./run_tests 6           # run only the checks for Task 6
-make bench              # build the timing program (Task 8)
-./bench --method brute --n 1000      # time brute force with 1,000 boids
-./bench --method quadtree --n 1000   # a new quadtree every frame (Tasks 1-5)
-./bench --method update --n 1000     # one kept quadtree, updated (Task 6)
-./bench --method quadtree --n 10000 --nearest 5000
-                                     # also time 5,000 nearest-boid searches (Task 7)
-./bench --method quadtree --n 1000 --spawn same-point --frames 0
-                                     # all boids on one spot: tree shape only
-make clean              # delete everything that was built
-```
-
-Timing options: `--method` is required (`brute`, `quadtree` or `update`). The others are optional: `--n` number of boids (default 1000),
-`--frames` frames to time (default 200), `--seed` starting positions
-(default 42), `--spawn same-point` puts every boid on one spot, `--nearest`
-number of nearest-boid searches to time.
-
-`make test` and `make bench` do not use raylib at all, so you can do every
-task even if your window does not work yet. On Linux and macOS, `make asan`
-adds extra memory checking with AddressSanitizer (optional).
-
-## If something goes wrong
-
-- "make: command not found" or "gcc: command not found": on Windows you are
-  not in the w64devkit window; on macOS the installation did not finish; on
-  Linux the packages are not installed.
-- "No rule to make target" or "No such file or directory": you are not in this
-  folder. Type `ls` and check that you see the Makefile.
-- On Linux, an error that mentions X11 or a file such as `Xrandr.h`: one of
-  the packages above is missing.
-
-## Suggested order
-
-Do the tasks in order and run `./run_tests N` after each one. Each task's
-checks only use the tasks before it.

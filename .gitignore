@@ -1,0 +1,15 @@
+# Build outputs & binaries
+build/
+boids
+boids.exe
+bench
+bench.exe
+run_tests
+run_tests.exe
+*.o
+*.a
+*.out
+
+# OS & Editor files
+.DS_Store
+.vscode/
