@@ -1,0 +1,56 @@
+name: C CI (Standard)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build & Test
+        run: |
+          if [ -f "CMakeLists.txt" ]; then
+            cmake -B /tmp/c-build
+            cmake --build /tmp/c-build
+            ctest --test-dir /tmp/c-build --output-on-failure --no-tests=ignore
+          elif [ -f "Makefile" ] || [ -f "makefile" ]; then
+            make
+            if make -n test >/dev/null 2>&1; then make test; fi
+          else
+            status=0
+            while IFS= read -r -d '' file; do
+              echo "Derleniyor: $file"
+              gcc -Wall -Wextra -I. -Iinclude -c "$file" -o /dev/null || status=1
+            done < <(find . -name "*.c" -not -path '*/.*' -print0)
+            exit "$status"
+          fi
+
+      - name: Install Cppcheck
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cppcheck
+
+      - name: Run Standard Static Analysis (Cppcheck)
+        if: ${{ !cancelled() }}
+        run: |
+          cppcheck --language=c --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem -i build -i third_party -i vendor .
