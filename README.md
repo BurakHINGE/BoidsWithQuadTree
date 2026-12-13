@@ -5,10 +5,7 @@
 ---
 
 ## 📌 Version Info
-
-| Version | Date | Summary |
-|---|---|---|
-| `v1.0.0` | 2026-12-11 | Initial public release with Quadtree implementation (Tasks 1–7), headless benchmarks (Task 8), and performance analysis |
+ ● Current Version: v1.0.0
 
 ---
 
@@ -101,3 +98,11 @@ make asan
 │   └── timer.h      # High-resolution timing helpers
 └── tests/           # Automated task & memory-leak test suite
 ```
+
+---
+
+## 📌 Version History
+
+| Version | Date | Summary |
+|---:|---|---|
+| `v1.0.0` | 2026-12-11 | Initial public release with Quadtree implementation (Tasks 1–7), headless benchmarks (Task 8), and performance analysis |
