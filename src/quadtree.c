@@ -81,6 +81,10 @@ static void printNode(const QuadNode *node, FILE *out)
     if (isLeaf(node)) {
         int n = node->boids.size;
         int *sorted = malloc((n > 0 ? n : 1) * sizeof(int));
+        if (!sorted) {
+            fputs("L[]", out);
+            return;
+        }
         for (int i = 0; i < n; i++) sorted[i] = node->boids.data[i];
         qsort(sorted, n, sizeof(int), compareInts);
         fputs("L[", out);
