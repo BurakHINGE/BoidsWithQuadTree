@@ -53,4 +53,4 @@ jobs:
       - name: Run Standard Static Analysis (Cppcheck)
         if: ${{ !cancelled() }}
         run: |
-          cppcheck --language=c --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem -i build -i third_party -i vendor .
+          cppcheck --language=c --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem -i build -i third_party -i vendor -i raylib .
