@@ -1,10 +1,11 @@
-name: C CI (Standard)
+name: C CI
 
 on:
   push:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Linux Build Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+
+      - name: Cache raylib build
+        id: cache-raylib
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/libraylib.a
+            build/raylib
+          key: raylib-${{ runner.os }}-${{ hashFiles('raylib/**', 'Makefile') }}
+
+      - name: Refresh cached raylib timestamps
+        if: steps.cache-raylib.outputs.cache-hit == 'true'
+        run: |
+          touch build/raylib/*.o
+          touch build/libraylib.a
+
+      - name: Build (with -Werror)
+        run: |
+          STRICT_CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -Isrc -D_POSIX_C_SOURCE=199309L"
+          make CFLAGS="$STRICT_CFLAGS"
+          make bench CFLAGS="$STRICT_CFLAGS"
+
+      - name: Run Unit & Memory Leak Tests
+        run: |
+          STRICT_CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -Isrc -D_POSIX_C_SOURCE=199309L"
+          make test CFLAGS="$STRICT_CFLAGS"
+
+      - name: Run AddressSanitizer & UBSan
+        run: make asan
+
+  static-analysis:
+    name: Static Analysis (Cppcheck)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -26,36 +82,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
-
-      - name: Build & Test
-        run: |
-          if [ -f "CMakeLists.txt" ]; then
-            cmake -B /tmp/c-build
-            cmake --build /tmp/c-build
-            ctest --test-dir /tmp/c-build --output-on-failure --no-tests=ignore
-          elif [ -f "Makefile" ] || [ -f "makefile" ]; then
-            make
-            if make -n test >/dev/null 2>&1; then make test; fi
-          else
-            status=0
-            while IFS= read -r -d '' file; do
-              echo "Derleniyor: $file"
-              gcc -Wall -Wextra -I. -Iinclude -c "$file" -o /dev/null || status=1
-            done < <(find . -name "*.c" -not -path '*/.*' -print0)
-            exit "$status"
-          fi
-
       - name: Install Cppcheck
-        if: ${{ !cancelled() }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cppcheck
 
-      - name: Run Standard Static Analysis (Cppcheck)
-        if: ${{ !cancelled() }}
+      - name: Run Cppcheck
         run: |
-          cppcheck --language=c --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem -i build -i third_party -i vendor -i raylib .
+          cppcheck --language=c --enable=warning,performance,portability \
+            --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem \
+            -i build -i third_party -i vendor -i raylib .
